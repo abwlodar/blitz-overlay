@@ -1,12 +1,12 @@
-# ⚔ Blitz Survival Games overlay
+# ⚔ MCdropzoom
 
-A **1.8.9** overlay resourcepack making valuable items more visible by making them appear bigger when dropped on the ground without changing the texture design
+A **1.8.9** Minecraft overlay resource pack & web generator that makes valuable dropped items appear bigger on the ground without changing their textures.
 
-## 🛠 Make your own: [abwlodar.github.io/blitz-overlay](https://abwlodar.github.io/blitz-overlay/)
+## 🛠 Make your own: [abwlodar.github.io/mcdropzoom](https://abwlodar.github.io/mcdropzoom/)
 
 Pick which items should be enlarged, name the pack (with `&` colour / formatting codes like `&b`, `&l`, `&k`), choose the size and icon, and download a ready-to-use zip. Everything is generated in the browser.
 
-[![MC Overlay Generator](docs/generator-preview.png)](https://abwlodar.github.io/blitz-overlay/)
+[![MCdropzoom](docs/generator-preview.png)](https://abwlodar.github.io/mcdropzoom/)
 
 The site lives in `site/`; `node scripts/build-site.mjs` bundles it with the vanilla models from `1.8.9 default/` into `_site/`, which GitHub Actions deploys to GitHub Pages on every push to `main`.
 

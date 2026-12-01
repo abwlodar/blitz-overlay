@@ -2,7 +2,7 @@
 // Takes vanilla 1.8.9 item models, adds a bigger "ground" display transform to the
 // picked ones and zips them up together with pack.mcmeta and pack.png.
 
-const SITE = 'abwlodar.github.io/blitz-overlay';
+const SITE = 'abwlodar.github.io/mcdropzoom';
 const DEFAULT_NAME = '&71.8.9 items overlay';
 const DEFAULT_DESC = `&7generated on ${SITE}`;
 const DEFAULT_SCALE = 2.5;
