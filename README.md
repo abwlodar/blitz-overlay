@@ -6,6 +6,8 @@ A **1.8.9** overlay resourcepack making valuable items more visible by making th
 
 Pick which items should be enlarged, name the pack (with `&` colour / formatting codes like `&b`, `&l`, `&k`), choose the size and icon, and download a ready-to-use zip. Everything is generated in the browser.
 
+[![MC Overlay Generator](docs/generator-preview.png)](https://abwlodar.github.io/blitz-overlay/)
+
 The site lives in `site/`; `node scripts/build-site.mjs` bundles it with the vanilla models from `1.8.9 default/` into `_site/`, which GitHub Actions deploys to GitHub Pages on every push to `main`.
 
 ### Without the overlay 👨‍🦯
