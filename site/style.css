@@ -37,7 +37,19 @@ a { color: var(--accent); }
 
 /* Header */
 .top { border-bottom: 1px solid var(--line); background: rgba(18, 22, 20, 0.7); }
-.top-inner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding-top: 22px; padding-bottom: 20px; }
+.top-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding-top: 20px; padding-bottom: 18px; }
+.version-switch {
+  margin-left: auto; display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.ver-btn {
+  border: 0; background: transparent; color: var(--muted); border-radius: 7px;
+  padding: 6px 12px; cursor: pointer; font-size: 13.5px; font-weight: 500; white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.ver-btn:hover { color: var(--text); }
+.ver-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.ver-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .logo { font-family: var(--font-pixel); font-weight: 700; font-size: 28px; margin: 0; display: flex; align-items: center; gap: 12px; letter-spacing: 0.5px; }
 .logo-mark {
   width: 26px; height: 26px; flex: none; image-rendering: pixelated;

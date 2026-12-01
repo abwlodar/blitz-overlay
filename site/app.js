@@ -1,11 +1,13 @@
-// MC Overlay generator: everything runs client-side.
-// Takes vanilla 1.8.9 item models, adds a bigger "ground" display transform to the
-// picked ones and zips them up together with pack.mcmeta and pack.png.
+// MCdropzoom generator: everything runs client-side.
+// Supports Minecraft 1.8.9 (legacy models/item) and the latest release (modern items/ + mcdropzoom namespace).
 
 const SITE = 'abwlodar.github.io/mcdropzoom';
-const DEFAULT_NAME = '&71.8.9 items overlay';
 const DEFAULT_DESC = `&7generated on ${SITE}`;
 const DEFAULT_SCALE = 2.5;
+const defaultNameFor = (ver) => `&7${ver.label} items overlay`;
+
+const LEGACY_TO_MODERN = { bottle_drinkable: 'potion', bottle_splash: 'splash_potion', web: 'cobweb', reeds: 'sugar_cane', skull_char: 'player_head' };
+const MODERN_TO_LEGACY = Object.fromEntries(Object.entries(LEGACY_TO_MODERN).map(([a, b]) => [b, a]));
 
 const MC_COLORS = {
   0: '#000000', 1: '#0000AA', 2: '#00AA00', 3: '#00AAAA', 4: '#AA0000', 5: '#AA00AA', 6: '#FFAA00', 7: '#AAAAAA',
@@ -44,18 +46,23 @@ const LABELS = {
 };
 
 const has = (list) => new Set(list.split(' '));
-const COMBAT = has('bow bow_pulling_0 bow_pulling_1 bow_pulling_2 arrow fishing_rod fishing_rod_cast flint_and_steel shears ender_pearl snowball egg fire_charge lava_bucket water_bucket bucket compass carrot_on_a_stick lead saddle tnt web');
-const FOOD = has('apple golden_apple golden_carrot bread cookie cake carrot potato baked_potato poisonous_potato pumpkin_pie melon mushroom_stew rabbit_stew rotten_flesh spider_eye milk_bucket beef cooked_beef porkchop cooked_porkchop chicken cooked_chicken mutton cooked_mutton rabbit cooked_rabbit cod cooked_cod salmon cooked_salmon clownfish pufferfish');
-const BREWING = has('bottle_drinkable bottle_splash glass_bottle experience_bottle brewing_stand blaze_powder blaze_rod magma_cream ghast_tear fermented_spider_eye speckled_melon nether_wart glowstone_dust gunpowder sugar cauldron rabbit_foot');
-const VALUABLES = has('diamond emerald gold_ingot gold_nugget iron_ingot coal charcoal nether_star quartz redstone enchanted_book diamond_block gold_block iron_block emerald_block coal_block lapis_block redstone_block dragon_egg beacon enchanting_table anvil_intact obsidian end_portal_frame');
+const COMBAT = has('bow bow_pulling_0 bow_pulling_1 bow_pulling_2 crossbow trident mace shield arrow spectral_arrow tipped_arrow fishing_rod fishing_rod_cast flint_and_steel shears ender_pearl snowball egg wind_charge fire_charge firework_rocket totem_of_undying lava_bucket water_bucket bucket compass recovery_compass carrot_on_a_stick warped_fungus_on_a_stick lead saddle tnt web cobweb');
+const FOOD = has('apple golden_apple enchanted_golden_apple golden_carrot bread cookie cake carrot potato baked_potato poisonous_potato pumpkin_pie melon melon_slice glistering_melon_slice mushroom_stew rabbit_stew beetroot_soup suspicious_stew rotten_flesh spider_eye milk_bucket honey_bottle sweet_berries glow_berries chorus_fruit dried_kelp beetroot beef cooked_beef porkchop cooked_porkchop chicken cooked_chicken mutton cooked_mutton rabbit cooked_rabbit cod cooked_cod salmon cooked_salmon tropical_fish clownfish pufferfish');
+const BREWING = has('bottle_drinkable bottle_splash potion splash_potion lingering_potion glass_bottle experience_bottle brewing_stand blaze_powder blaze_rod breeze_rod dragon_breath phantom_membrane magma_cream ghast_tear fermented_spider_eye speckled_melon nether_wart glowstone_dust gunpowder sugar cauldron rabbit_foot');
+const VALUABLES = has('diamond emerald gold_ingot gold_nugget iron_ingot iron_nugget copper_ingot netherite_ingot netherite_scrap ancient_debris coal charcoal nether_star quartz redstone lapis_lazuli amethyst_shard echo_shard heavy_core heart_of_the_sea nautilus_shell shulker_shell trial_key ominous_trial_key enchanted_book diamond_block gold_block iron_block emerald_block netherite_block coal_block lapis_block redstone_block dragon_egg beacon enchanting_table anvil anvil_intact obsidian crying_obsidian end_portal_frame ender_chest shulker_box');
 
-function categoryOf(id, model) {
-  if (/_(sword|axe|pickaxe|shovel|hoe)$/.test(id) || COMBAT.has(id)) return 'combat';
-  if (/_(helmet|chestplate|leggings|boots|horse_armor)$/.test(id)) return 'armor';
+function isBlockEntry(entry, mode) {
+  if (mode === 'legacy') return (entry.parent || '').startsWith('block/');
+  return JSON.stringify(entry).includes('minecraft:block/');
+}
+
+function categoryOf(id, entry, mode) {
+  if (/_(sword|axe|pickaxe|shovel|hoe|spear)$/.test(id) || COMBAT.has(id)) return 'combat';
+  if (/_(helmet|chestplate|leggings|boots|horse_armor|nautilus_armor)$/.test(id) || id === 'elytra' || id === 'turtle_helmet' || id === 'wolf_armor') return 'armor';
   if (FOOD.has(id)) return 'food';
   if (BREWING.has(id)) return 'brewing';
-  if (VALUABLES.has(id) || /_ore$/.test(id)) return 'valuables';
-  if ((model.parent || '').startsWith('block/')) return 'blocks';
+  if (VALUABLES.has(id) || /_(ore|shulker_box)$/.test(id)) return 'valuables';
+  if (isBlockEntry(entry, mode)) return 'blocks';
   return 'other';
 }
 
@@ -71,6 +78,7 @@ function labelOf(id) {
 // ---------- DOM refs ----------
 const $ = (id) => document.getElementById(id);
 const el = {
+  versions: $('versions'),
   grid: $('grid'), empty: $('empty'), count: $('count'), search: $('search'), cats: $('categories'),
   name: $('name'), desc: $('desc'), scale: $('scale'), scaleOut: $('scale-out'),
   icon: $('icon'), iconReset: $('icon-reset'), previewIcon: $('preview-icon'),
@@ -81,7 +89,10 @@ const el = {
 
 // ---------- State ----------
 const state = {
-  models: {},
+  versions: [],
+  version: null, // active entry from versions.json
+  cache: {}, // key -> loaded payload
+  entries: {}, // id -> legacy model OR modern item definition
   presets: {},
   items: [], // {id, label, cat, tile}
   selected: new Set(),
@@ -238,13 +249,62 @@ const asciiJson = (obj, indent) =>
     .replace(/\[\s+([-\d.e,\s]+?)\s+\]/g, (_, inner) => `[ ${inner.split(/,\s*/).join(', ')} ]`)
     .replace(/[^\x00-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 
-function overlayModel(id, scale) {
-  const model = structuredClone(state.models[id]);
+function overlayLegacyModel(id, scale) {
+  const model = structuredClone(state.entries[id]);
   model.display = {
     ...(model.display || {}),
     ground: { rotation: [0, 10, 0], translation: [0, 1, 0], scale: [scale, scale, scale] },
   };
   return model;
+}
+
+function stripMcNamespace(ref) {
+  return ref.startsWith('minecraft:') ? ref.slice('minecraft:'.length) : ref;
+}
+
+function rewriteModernItemDef(def, referenced) {
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child);
+      return;
+    }
+    if ((node.type === 'minecraft:model' || node.type === 'model') && typeof node.model === 'string') {
+      const ref = stripMcNamespace(node.model);
+      if (!ref.includes(':')) {
+        referenced.add(ref);
+        node.model = `mcdropzoom:${ref}`;
+      }
+    } else if ((node.type === 'minecraft:special' || node.type === 'special') && typeof node.base === 'string') {
+      const ref = stripMcNamespace(node.base);
+      if (!ref.includes(':')) {
+        referenced.add(ref);
+        node.base = `mcdropzoom:${ref}`;
+      }
+    }
+    for (const val of Object.values(node)) walk(val);
+  };
+  const cloned = structuredClone(def);
+  walk(cloned);
+  return cloned;
+}
+
+function withZipDirs(entries) {
+  const dirs = new Set();
+  const out = [];
+  for (const entry of entries) {
+    const parts = entry.name.split('/');
+    let acc = '';
+    for (let i = 0; i < parts.length - 1; i++) {
+      acc += parts[i] + '/';
+      if (!dirs.has(acc)) {
+        dirs.add(acc);
+        out.push({ name: acc });
+      }
+    }
+    out.push(entry);
+  }
+  return out;
 }
 
 async function generate() {
@@ -254,21 +314,51 @@ async function generate() {
   }
   const enc = new TextEncoder();
   const scale = Number(el.scale.value);
-  const mcmeta = { pack: { pack_format: 1, description: toSection(el.desc.value) } };
+  const ver = state.version;
+  const description = toSection(el.desc.value);
+
+  const mcmeta =
+    ver.mode === 'modern'
+      ? { pack: { min_format: [ver.packFormat[0], 0], max_format: ver.packFormat, description } }
+      : { pack: { pack_format: ver.packFormat, description } };
+
   const files = [
     { name: 'pack.mcmeta', data: enc.encode(asciiJson(mcmeta, 2) + '\n') },
     { name: 'pack.png', data: state.customIcon || state.defaultIcon },
-    { name: 'assets/' }, { name: 'assets/minecraft/' }, { name: 'assets/minecraft/models/' },
-    { name: 'assets/minecraft/models/item/' },
   ];
-  for (const id of [...state.selected].sort()) {
-    files.push({
-      name: `assets/minecraft/models/item/${id}.json`,
-      data: enc.encode(asciiJson(overlayModel(id, scale), 4) + '\n'),
-    });
+
+  const ids = [...state.selected].sort();
+  if (ver.mode === 'legacy') {
+    for (const id of ids) {
+      files.push({
+        name: `assets/minecraft/models/item/${id}.json`,
+        data: enc.encode(asciiJson(overlayLegacyModel(id, scale), 4) + '\n'),
+      });
+    }
+  } else {
+    const referenced = new Set();
+    for (const id of ids) {
+      const rewritten = rewriteModernItemDef(state.entries[id], referenced);
+      files.push({
+        name: `assets/minecraft/items/${id}.json`,
+        data: enc.encode(asciiJson(rewritten, 2) + '\n'),
+      });
+    }
+    for (const ref of [...referenced].sort()) {
+      const model = {
+        parent: `minecraft:${ref}`,
+        display: {
+          ground: { rotation: [0, 10, 0], translation: [0, 2, 0], scale: [scale, scale, scale] },
+        },
+      };
+      files.push({
+        name: `assets/mcdropzoom/models/${ref}.json`,
+        data: enc.encode(asciiJson(model, 2) + '\n'),
+      });
+    }
   }
 
-  const blob = buildZip(files);
+  const blob = buildZip(withZipDirs(files));
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -277,7 +367,7 @@ async function generate() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  setStatus(`Done: ${state.selected.size} item${state.selected.size === 1 ? '' : 's'} enlarged ${scale}×.`);
+  setStatus(`Done (${ver.label}): ${state.selected.size} item${state.selected.size === 1 ? '' : 's'} enlarged ${scale}×.`);
 }
 
 function setStatus(msg, isError = false) {
@@ -355,30 +445,15 @@ function changed({ filter = false } = {}) {
   saveHash();
 }
 
-function buildUI() {
-  // Category chips
-  for (const [cat, label] of CATEGORIES) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'chip';
-    chip.dataset.cat = cat;
-    chip.setAttribute('aria-pressed', String(cat === state.category));
-    chip.innerHTML = `${label}<span class="n"></span>`;
-    chip.addEventListener('click', () => {
-      state.category = cat;
-      for (const c of el.cats.children) c.setAttribute('aria-pressed', String(c === chip));
-      applyFilter();
-    });
-    el.cats.appendChild(chip);
-  }
-
-  // Item tiles
+function renderItems() {
+  el.grid.textContent = '';
   const frag = document.createDocumentFragment();
   const order = Object.fromEntries(CATEGORIES.map(([c], i) => [c, i]));
-  state.items = Object.keys(state.models)
+  const mode = state.version.mode;
+  state.items = Object.keys(state.entries)
     .map((id) => {
       const label = labelOf(id);
-      return { id, label, cat: categoryOf(id, state.models[id]), search: `${id} ${label}`.toLowerCase().replace(/_/g, ' ') };
+      return { id, label, cat: categoryOf(id, state.entries[id], mode), search: `${id} ${label}`.toLowerCase().replace(/_/g, ' ') };
     })
     .sort((a, b) => order[a.cat] - order[b.cat] || a.label.localeCompare(b.label));
 
@@ -396,6 +471,37 @@ function buildUI() {
     frag.appendChild(tile);
   }
   el.grid.appendChild(frag);
+}
+
+function buildUI() {
+  // Version switcher
+  for (const ver of state.versions) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ver-btn';
+    b.dataset.ver = ver.key;
+    b.textContent = ver.key === 'latest' ? `Latest (${ver.label})` : ver.label;
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => selectVersion(ver.key));
+    el.versions.appendChild(b);
+  }
+
+  // Category chips
+  for (const [cat, label] of CATEGORIES) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.dataset.cat = cat;
+    chip.setAttribute('aria-pressed', String(cat === state.category));
+    chip.innerHTML = `${label}<span class="n"></span>`;
+    chip.addEventListener('click', () => {
+      state.category = cat;
+      for (const c of el.cats.children) c.setAttribute('aria-pressed', String(c === chip));
+      applyFilter();
+    });
+    el.cats.appendChild(chip);
+  }
+
   el.grid.addEventListener('click', (e) => {
     const tile = e.target.closest('.tile');
     if (!tile) return;
@@ -494,44 +600,91 @@ let hashTimer;
 function saveHash() {
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => {
+    if (!state.version) return;
     const p = new URLSearchParams();
+    if (state.version.key !== '1.8.9') p.set('v', state.version.key);
     p.set('items', [...state.selected].sort().join(','));
     if (Number(el.scale.value) !== DEFAULT_SCALE) p.set('scale', el.scale.value);
-    if (el.name.value !== DEFAULT_NAME) p.set('name', el.name.value);
+    if (el.name.value !== defaultNameFor(state.version)) p.set('name', el.name.value);
     if (el.desc.value !== DEFAULT_DESC) p.set('desc', el.desc.value);
     history.replaceState(null, '', `#${p}`);
   }, 250);
 }
 
-function loadHash() {
+function loadHash(ver) {
   const p = new URLSearchParams(location.hash.slice(1));
-  el.name.value = p.get('name') ?? DEFAULT_NAME;
+  el.name.value = p.get('name') ?? defaultNameFor(ver);
   el.desc.value = p.get('desc') ?? DEFAULT_DESC;
   const scale = Number(p.get('scale'));
   el.scale.value = scale >= 1.5 && scale <= 4 ? scale : DEFAULT_SCALE;
   const items = p.has('items') ? p.get('items').split(',') : state.presets.blitz;
-  state.selected = new Set(items.filter((id) => state.models[id]));
+  state.selected = new Set(items.filter((id) => state.entries[id]));
+}
+
+async function selectVersion(key, { initial = false } = {}) {
+  const ver = state.versions.find((v) => v.key === key) || state.versions[0];
+  if (!ver || (!initial && state.version && state.version.key === ver.key)) return;
+
+  const prev = state.version;
+  for (const b of el.versions.children) b.setAttribute('aria-pressed', String(b.dataset.ver === ver.key));
+
+  if (!state.cache[ver.key]) {
+    setStatus(`Loading ${ver.label} items…`);
+    try {
+      const res = await fetch(ver.file);
+      if (!res.ok) throw new Error(res.status);
+      state.cache[ver.key] = await res.json();
+      setStatus('');
+    } catch (err) {
+      setStatus(`Could not load ${ver.label} items (${err.message}).`, true);
+      if (prev) for (const b of el.versions.children) b.setAttribute('aria-pressed', String(b.dataset.ver === prev.key));
+      return;
+    }
+  }
+
+  const data = state.cache[ver.key];
+  state.version = ver;
+  state.entries = ver.mode === 'legacy' ? data.models : data.items;
+  state.presets = data.presets;
+
+  if (initial) {
+    loadHash(ver);
+  } else {
+    const remap = prev.mode === 'legacy' && ver.mode === 'modern' ? LEGACY_TO_MODERN : MODERN_TO_LEGACY;
+    const next = new Set();
+    for (const id of state.selected) {
+      const mapped = state.entries[id] ? id : remap[id];
+      if (mapped && state.entries[mapped]) next.add(mapped);
+    }
+    state.selected = next;
+    if (el.name.value === defaultNameFor(prev)) el.name.value = defaultNameFor(ver);
+    setStatus('');
+  }
+
+  renderItems();
+  refreshTiles();
+  updatePreview();
+  updateCounts();
+  applyFilter();
+  if (!initial) saveHash();
 }
 
 // ---------- Boot ----------
 (async function init() {
   try {
-    const [data, icon] = await Promise.all([
-      fetch('models.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    const [manifest, icon] = await Promise.all([
+      fetch('versions.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
       fetch('pack.png').then((r) => r.arrayBuffer()),
     ]);
-    state.models = data.models;
-    state.presets = data.presets;
+    state.versions = manifest.versions;
     state.defaultIcon = new Uint8Array(icon);
   } catch (err) {
-    setStatus(`Could not load item models (${err.message}). Try reloading.`, true);
+    setStatus(`Could not load version list (${err.message}). Try reloading.`, true);
     el.download.disabled = true;
     return;
   }
   buildUI();
-  loadHash();
-  refreshTiles();
-  updatePreview();
-  updateCounts();
-  applyFilter();
+  const hashVer = new URLSearchParams(location.hash.slice(1)).get('v');
+  const startKey = state.versions.some((v) => v.key === hashVer) ? hashVer : '1.8.9';
+  await selectVersion(startKey, { initial: true });
 })();
