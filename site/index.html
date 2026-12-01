@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MC Overlay Generator</title>
+  <meta name="description" content="Generate a Minecraft 1.8.9 overlay resource pack that makes the dropped items you pick bigger and easier to spot.">
+  <meta name="theme-color" content="#121614">
+  <link rel="icon" href="pack.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Pixelify+Sans:wght@500;700&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <h1 class="logo"><span class="logo-mark" aria-hidden="true"></span>MC Overlay</h1>
+      <p class="tagline">Pick the items that should look <strong>bigger when dropped</strong>, name your pack, download a ready Minecraft&nbsp;1.8.9 resource pack.</p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="items" aria-labelledby="items-title">
+      <div class="section-head">
+        <h2 id="items-title">1. Items to enlarge</h2>
+        <span class="count" id="count" aria-live="polite">0 selected</span>
+      </div>
+
+      <div class="toolbar">
+        <input type="search" id="search" placeholder="Search items… (e.g. diamond, potion)" autocomplete="off" aria-label="Search items">
+        <div class="presets">
+          <button type="button" class="btn ghost" data-preset="blitz" title="The items from the original Blitz SG overlay">Blitz SG preset</button>
+          <button type="button" class="btn ghost" data-action="select-visible">Select shown</button>
+          <button type="button" class="btn ghost" data-action="clear-visible">Clear shown</button>
+        </div>
+      </div>
+
+      <div class="chips" id="categories" role="group" aria-label="Item categories"></div>
+
+      <div class="grid" id="grid" aria-label="Items"></div>
+      <p class="empty" id="empty" hidden>No items match your search.</p>
+    </section>
+
+    <aside class="panel" aria-labelledby="pack-title">
+      <div class="panel-inner">
+        <h2 id="pack-title">2. Your pack</h2>
+
+        <div class="mc-preview" aria-label="Preview of the pack in the Minecraft resource pack menu">
+          <img id="preview-icon" src="pack.png" alt="" width="64" height="64">
+          <div class="mc-text">
+            <div class="mc-name" id="preview-name"></div>
+            <div class="mc-desc" id="preview-desc"></div>
+          </div>
+        </div>
+        <p class="hint">Live preview of how it shows up in <em>Options → Resource Packs</em>.</p>
+
+        <label class="field">
+          <span>Pack name <small>(becomes the zip file name)</small></span>
+          <input type="text" id="name" maxlength="80" spellcheck="false" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Description</span>
+          <input type="text" id="desc" maxlength="120" spellcheck="false" autocomplete="off">
+        </label>
+
+        <div class="codes" aria-label="Formatting codes">
+          <div class="codes-head">
+            <span>Insert code into <b id="target-label">name</b></span>
+            <span class="hint">Type <code>&amp;</code> codes yourself or click:</span>
+          </div>
+          <div class="swatches" id="swatches"></div>
+          <div class="formats" id="formats"></div>
+        </div>
+
+        <label class="field">
+          <span>Size on the ground <output id="scale-out">2.5×</output></span>
+          <input type="range" id="scale" min="1.5" max="4" step="0.25" value="2.5">
+        </label>
+
+        <div class="field">
+          <span>Pack icon</span>
+          <div class="icon-row">
+            <label class="btn ghost file-btn">
+              Upload image…
+              <input type="file" id="icon" accept="image/png,image/jpeg,image/gif,image/webp">
+            </label>
+            <button type="button" class="btn link" id="icon-reset" hidden>Use default</button>
+          </div>
+        </div>
+
+        <button type="button" class="btn primary download" id="download">
+          Download <span id="dl-name">overlay.zip</span>
+        </button>
+        <p class="hint" id="status" role="status"></p>
+
+        <details class="howto">
+          <summary>How to install</summary>
+          <ol>
+            <li>Put the downloaded <code>.zip</code> into <code>.minecraft/resourcepacks</code> (don't unzip it).</li>
+            <li>In game open <em>Options → Resource Packs</em> and move it <strong>above</strong> your main pack.</li>
+            <li>It only changes how big dropped items are, textures stay the same.</li>
+          </ol>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="wrap foot">
+    <span>Made for Minecraft 1.8.9 · runs fully in your browser</span>
+    <a href="https://github.com/abwlodar/blitz-overlay">Source on GitHub</a>
+  </footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
