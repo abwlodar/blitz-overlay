@@ -2,7 +2,7 @@
 // Supports Minecraft 1.8.9 (legacy models/item) and the latest release (modern items/ + mcdropzoom namespace).
 
 const SITE = 'abwlodar.github.io/mcdropzoom';
-const DEFAULT_DESC = `&7generated on ${SITE}`;
+const DEFAULT_DESC = 'dupa123';
 const DEFAULT_SCALE = 2.5;
 const defaultNameFor = (ver) => `&7${ver.label} items overlay`;
 
